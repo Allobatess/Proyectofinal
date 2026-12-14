@@ -71,8 +71,6 @@ Las mediciones corresponden a un equipo y una JVM, sin JMH ni procesos múltiple
 
 La pista `musica_menu.mp3` fue suministrada por el equipo y figura en la documentación anterior como «Alexander Perls – STORM – toohappyy»; este paquete no acredita una licencia comercial de esa pista. Los quince avisos WAV son síntesis original. Pandemic y sus reglas pertenecen a sus titulares; este es un proyecto académico.
 
-## Entrega al curso
+## Asistencia de IA
 
-La consigna exige incorporar las fuentes a <https://github.com/byepesg/DS-262> siguiendo `CONTRIBUTING.md`. El paquete no afirma que exista un pull request de la versión corregida. Publica la misma versión con README, pruebas, referencias e informe.
-
-Se utilizó asistencia de IA (OpenAI Codex) en integración de interfaz, revisión, pruebas, empaquetado y redacción. Los integrantes deben revisar el código y conocer las decisiones para la sustentación.
+Se utilizó asistencia de IA (OpenAI Codex) en integración de interfaz, revisión, pruebas, empaquetado y redacción. 
