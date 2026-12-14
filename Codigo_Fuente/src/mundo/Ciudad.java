@@ -1,29 +1,38 @@
 package mundo;
 
+import datosObjetos.Ciudades;
 import juego.LogicaJuego;
 
 public class Ciudad {
 
+    // Identificador numérico único de la ciudad en el tablero y en la matriz de adyacencia
+    private final int id;
     private final String nombre;
     private final String color;
-    // Un contador por color, en el orden de LogicaJuego.COLORES.
+    // Un contador por color, en el orden de LogicaJuego.COLORES
     private final int[] cubos = new int[LogicaJuego.COLORES.length];
     private boolean tieneCentroDeInvestigacion;
-
-    private final Ciudad[] vecinos;
-    private int numVecinos;
 
     private final Personaje[] personajes;
     private int numPersonajes;
 
-    public Ciudad(String nombre, String color) {
+    /**
+     * Inicializa una ciudad con su identificador alfabético, nombre y color.
+     */
+    public Ciudad(int id, String nombre, String color) {
+        this.id = id;
         this.nombre = nombre;
         this.color = color;
         this.tieneCentroDeInvestigacion = false;
-        this.vecinos = new Ciudad[10];
-        this.numVecinos = 0;
         this.personajes = new Personaje[7];
         this.numPersonajes = 0;
+    }
+
+    /**
+     * Retorna el identificador numérico de la ciudad (0 a 47).
+     */
+    public int obtenerId() {
+        return id;
     }
 
     public String obtenerNombre() {
@@ -76,35 +85,48 @@ public class Ciudad {
         this.tieneCentroDeInvestigacion = false;
     }
 
-    public void agregarVecino(Ciudad vecino) {
-        if (vecino != null && !esVecino(vecino) && numVecinos < vecinos.length) {
-            vecinos[numVecinos++] = vecino;
-        }
-    }
-
-    public void establecerVecinos(Ciudad[] listaVecinos) {
-        if (listaVecinos == null) return;
-        for (Ciudad v : listaVecinos) {
-            agregarVecino(v);
-        }
-    }
-
+    /**
+     * Consulta la fila de esta ciudad en la matriz de adyacencia y retorna
+     * las ciudades conectadas (celdas con valor 1).
+     */
     public Ciudad[] obtenerVecinos() {
-        Ciudad[] resultado = new Ciudad[numVecinos];
-        for (int i = 0; i < numVecinos; i++) {
-            resultado[i] = vecinos[i];
+        int[][] matriz = Ciudades.obtenerMatrizAdyacencia();
+        Ciudad[] tablero = Ciudades.obtenerTablero();
+        if (matriz == null || tablero == null) {
+            return new Ciudad[0];
+        }
+
+        int[] fila = matriz[this.id];
+        int totalVecinos = 0;
+        for (int j = 0; j < fila.length; j++) {
+            if (fila[j] == 1) {
+                totalVecinos++;
+            }
+        }
+
+        Ciudad[] resultado = new Ciudad[totalVecinos];
+        int idx = 0;
+        for (int j = 0; j < fila.length; j++) {
+            if (fila[j] == 1) {
+                resultado[idx++] = tablero[j];
+            }
         }
         return resultado;
     }
 
+    /**
+     * Verifica si existe conexión directa con la ciudad indicada consultando
+     * si su intersección en la matriz de adyacencia vale 1.
+     */
     public boolean esVecino(Ciudad ciudad) {
-        if (ciudad == null) return false;
-        for (int i = 0; i < numVecinos; i++) {
-            if (vecinos[i] == ciudad) {
-                return true;
-            }
+        if (ciudad == null) {
+            return false;
         }
-        return false;
+        int[][] matriz = Ciudades.obtenerMatrizAdyacencia();
+        if (matriz == null) {
+            return false;
+        }
+        return matriz[this.id][ciudad.obtenerId()] == 1;
     }
 
     public void agregarPersonaje(Personaje personaje) {
