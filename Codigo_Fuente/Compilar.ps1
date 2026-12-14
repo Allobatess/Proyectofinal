@@ -1,6 +1,7 @@
 ﻿param(
     [string]$Jdk = $env:JAVA_HOME,
-    [switch]$SoloMotor
+    [switch]$SoloMotor,
+    [string]$Python = 'python'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +24,7 @@ try {
     }
 
     if (-not $SoloMotor) {
-        python -m PyInstaller --noconfirm --noconsole --onefile --name Pandemic --icon "$PSScriptRoot/pandemic.ico" --add-data "$PSScriptRoot/motor.jar:." --add-data "$PSScriptRoot/runtime:runtime" --add-data "$PSScriptRoot/pandemic.ico:." --add-data "$PSScriptRoot/musica_menu.mp3:." --specpath $build --workpath $build/pyinstaller --distpath dist pandemic.py
+        & $Python -m PyInstaller --noconfirm --noconsole --onefile --name Pandemic --icon "$PSScriptRoot/pandemic.ico" --add-data "$PSScriptRoot/motor.jar:." --add-data "$PSScriptRoot/runtime:runtime" --add-data "$PSScriptRoot/pandemic.ico:." --add-data "$PSScriptRoot/musica_menu.mp3:." --add-data "$PSScriptRoot/sonidos:sonidos" --specpath $build --workpath $build/pyinstaller --distpath dist pandemic.py
         if ($LASTEXITCODE) { throw 'Falló el empaquetado del ejecutable.' }
     }
 }

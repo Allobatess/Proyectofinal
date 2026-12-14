@@ -10,6 +10,9 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from musica import MusicaMenu
+from notificaciones import PanelNotificaciones, TIPOS, clasificar_registro, localizar_ciudad
+from preferencias import Preferencias
+from sonidos import SonidosAvisos
 from tablero import Mapa
 
 
@@ -36,12 +39,12 @@ TONES = {
 
 
 class Motor:
-    def __init__(self, cantidad):
+    def __init__(self, cantidad, epidemias=4):
         java = BASE / "runtime" / "bin" / "java.exe"
         self.mensajes = queue.Queue()
         self.proceso = subprocess.Popen(
             [str(java), "-Dfile.encoding=UTF-8", "-cp", str(BASE / "motor.jar"),
-             "juego.Main", "--grafico", str(cantidad)],
+             "juego.Main", "--grafico", str(cantidad), str(epidemias)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding="utf-8", errors="replace", bufsize=1,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -105,7 +108,7 @@ def boton(parent, value, command, kind="secondary", *, wrap=0):
 
 
 class Pandemic:
-    def __init__(self, root):
+    def __init__(self, root, ruta_preferencias=None):
         self.root = root
         self.root.title("Pandemic")
         width = min(1480, self.root.winfo_screenwidth() - 50)
@@ -124,8 +127,18 @@ class Pandemic:
         self.espera = False
         self.terminada = False
         self.cantidad = tk.IntVar(value=3)
+        self.dificultad = tk.StringVar(value="Introductoria · 4 epidemias")
         self.pagina = None
+        self.preferencias = Preferencias(ruta_preferencias)
+        ajustes = self.preferencias.cargar()
+        self.guardado_preferencias = None
         self.musica = MusicaMenu(self.root, BASE / "musica_menu.mp3")
+        self.sonidos = SonidosAvisos(BASE / "sonidos")
+        self.musica.cambiar_volumen(ajustes["volumen_musica"])
+        self.musica.silenciar(ajustes["musica_silenciada"])
+        self.sonidos.habilitar(ajustes["sonidos_avisos"])
+        self.ventana_audio = None
+        self.avisos = None
         self.menu()
 
     def estilo(self):
@@ -163,6 +176,7 @@ class Pandemic:
     def pantalla(self, color):
         if self.pagina is not None:
             self.pagina.destroy()
+        self.avisos = None
         self.pagina = tk.Frame(self.root, bg=color)
         self.pagina.pack(fill="both", expand=True)
         return self.pagina
@@ -173,6 +187,7 @@ class Pandemic:
         header.pack(fill="x")
         texto(header, "◈  PANDEMIC", 13, "bold", ACCENT, NAVY).pack(side="left")
         boton(header, "Salir", self.salir, "dark").pack(side="right")
+        boton(header, "Sonido", self.configurar_sonido, "dark").pack(side="right", padx=6)
 
         body = tk.Frame(page, bg=DARK, padx=50, pady=34)
         body.pack(fill="both", expand=True)
@@ -197,6 +212,10 @@ class Pandemic:
                 highlightcolor=ACCENT, highlightbackground=NAVY, cursor="hand2", padx=11, pady=7,
             )
             choice.pack(side="left", padx=(0, 4))
+        texto(setup, "Dificultad", 10, "bold", SUB, NAVY).pack(anchor="w", pady=(14, 5))
+        ttk.Combobox(setup, state="readonly", textvariable=self.dificultad, width=28,
+                     values=("Introductoria · 4 epidemias", "Estándar · 5 epidemias",
+                             "Heroica · 6 epidemias")).pack(fill="x")
         start = boton(setup, "Nueva partida  →", self.iniciar, "primary")
         start.pack(fill="x", pady=(18, 0))
         start.focus_set()
@@ -257,7 +276,7 @@ class Pandemic:
 
     def iniciar(self):
         try:
-            self.motor = Motor(self.cantidad.get())
+            self.motor = Motor(self.cantidad.get(), {"Introductoria": 4, "Estándar": 5, "Heroica": 6}[self.dificultad.get().split(" · ")[0]])
         except OSError as exc:
             messagebox.showerror("No se pudo iniciar la partida", str(exc), parent=self.root)
             return
@@ -266,8 +285,8 @@ class Pandemic:
         self.ampliada = None
         self.terminada = False
         self.espera = False
-        self.musica.detener()
         self.juego()
+        self.musica.iniciar()
         self.root.after(20, self.recibir, self.motor)
 
     def juego(self):
@@ -277,7 +296,29 @@ class Pandemic:
         texto(self.top, "◈  PANDEMIC", 12, "bold", ACCENT, NAVY).pack(side="left")
         self.turn_label = texto(self.top, "Iniciando partida…", 11, "bold", INK, NAVY, padx=18)
         boton(self.top, "Menú principal", self.regresar, "dark").pack(side="right")
+        boton(self.top, "Sonido", self.configurar_sonido, "dark").pack(side="right", padx=6)
         self.turn_label.pack(side="left", fill="x", expand=True)
+
+        self.avisos = PanelNotificaciones(page, self.sonidos, self.animar_notificacion)
+        self.avisos.pack(fill="x", padx=14, pady=(8, 0))
+
+        enfermedades = tk.Frame(page, bg=BG, padx=14, pady=6)
+        enfermedades.pack(fill="x")
+        self.enfermedades = {}
+        for i, (color, (fg, fondo)) in enumerate(TONES.items()):
+            enfermedades.columnconfigure(i, weight=1, uniform="enfermedad")
+            tarjeta = tk.Frame(enfermedades, bg=fondo, padx=10, pady=5,
+                               highlightthickness=1, highlightbackground=LINE)
+            tarjeta.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 5, 0))
+            titulo = texto(tarjeta, color, 10, "bold", fg, fondo)
+            titulo.pack(side="left")
+            reserva = texto(tarjeta, "— / 24", 12, "bold", INK, fondo)
+            reserva.pack(side="right")
+            estado = texto(tarjeta, "Sin cura · reserva", 8, fg=fg, bg=fondo)
+            estado.pack(side="bottom", anchor="w")
+            self.enfermedades[color] = (reserva, estado)
+        self.contexto = texto(page, "", 9, fg=SUB, bg=BG, padx=15)
+        self.contexto.pack(fill="x")
 
         body = tk.Frame(page, bg=BG, padx=14, pady=8)
         body.pack(fill="both", expand=True)
@@ -347,8 +388,10 @@ class Pandemic:
         vistas.add(table, text="Lista de ciudades")
         self.mapa = Mapa(vista_mapa, self.elegir_ciudad, width=500, height=285)
         self.mapa.pack(fill="both", expand=True)
-        cols = [("ciudad", "Ciudad", 166), ("color", "Color", 85),
-                ("cubos", "Cubos", 58), ("centro", "Centro", 59), ("peones", "Peones", 61)]
+        cols = [("ciudad", "Ciudad", 150), ("color", "Región", 75),
+                ("azul", "Azul", 48), ("amarillo", "Amarillo", 58),
+                ("negro", "Negro", 48), ("rojo", "Rojo", 48),
+                ("centro", "Centro", 52), ("peones", "Peones", 52)]
         self.ciudades = ttk.Treeview(table, show="headings", columns=[x[0] for x in cols],
                                      selectmode="browse", height=9)
         for column, title, width in cols:
@@ -371,7 +414,7 @@ class Pandemic:
         self.boton_panel = boton(botones, "Mano, equipo y registro", self.alternar_panel_partida)
         self.boton_panel.pack(side="right")
         boton(botones, "Ampliar mapa", self.ampliar_mapa).pack(side="right", padx=(0, 5))
-        texto(controls, "Cubos (número)    □ Centro    ● Peón", 9, fg=SUB).pack(anchor="e")
+        texto(controls, "Números por color    □ Centro    ● Peón", 9, fg=SUB).pack(anchor="e")
 
         detail = tk.Frame(foot, bg=PALE, padx=7, pady=4)
         detail.pack(side="left", fill="both", expand=True)
@@ -450,12 +493,16 @@ class Pandemic:
                 evento = item["evento"]
                 if evento == "registro":
                     self.anotar(item["texto"])
+                elif evento == "notificacion":
+                    mensaje = item.get("texto", "")
+                    ciudad = item.get("ciudad") or self.ciudad_del_aviso(mensaje)
+                    self.avisos.agregar(item.get("tipo", "info"), mensaje, ciudad=ciudad)
                 elif evento == "pregunta":
                     self.datos(item["estado"])
                     self.pregunta(item)
                 elif evento == "fin":
                     self.datos(item["estado"])
-                    self.fin(item["resultado"])
+                    self.fin(item["resultado"], item["estado"].get("motivo") or None)
                 elif evento == "cerrado":
                     if not self.terminada:
                         self.fin("El motor se cerró", "Consulta el registro para ver el último mensaje.")
@@ -469,10 +516,30 @@ class Pandemic:
             return
         self.registro.configure(state="normal")
         self.registro.insert("end", linea.strip() + "\n")
+        if int(self.registro.index("end-1c").split(".")[0]) > 3000:
+            self.registro.delete("1.0", "101.0")
         self.registro.see("end")
         self.registro.configure(state="disabled")
         if not linea.startswith(("Seleccione una acción", "--- Acciones restantes")):
             self.feedback.configure(text=linea.strip())
+        tipo = clasificar_registro(linea)
+        if tipo is not None:
+            self.avisos.agregar(tipo, linea.strip().strip("* "), ciudad=self.ciudad_del_aviso(linea))
+
+    def ciudad_del_aviso(self, mensaje):
+        nombres = (ciudad["nombre"] for ciudad in self.valores.get("ciudades", []))
+        return localizar_ciudad(mensaje, nombres)
+
+    def animar_notificacion(self, aviso):
+        if aviso["tipo"] not in ("infeccion", "brote"):
+            return
+        ciudades = aviso["ciudades"]
+        if not ciudades:
+            ciudad = self.ciudad_del_aviso(aviso["texto"])
+            ciudades = [ciudad] if ciudad else []
+        self.mapa.resaltar_ciudades(ciudades, aviso["tipo"])
+        if self.ampliada is not None and self.ampliada.winfo_exists():
+            self.mapa_grande.resaltar_ciudades(ciudades, aviso["tipo"])
 
     def datos(self, datos):
         self.valores = datos
@@ -488,6 +555,17 @@ class Pandemic:
                   f"{datos['centros']} / {datos['maxCentros']}", f"{sum(c['descubierta'] for c in curas)} / {len(curas)}"]
         for item, value in zip(self.metricas.values(), values):
             item.configure(text=value)
+        for cura in curas:
+            reserva, estado = self.enfermedades[cura["color"]]
+            cantidad = cura["reserva"]
+            reserva.configure(text=f"{cantidad} / {datos['cubosPorColor']}",
+                              fg="#ff959f" if cantidad <= 3 else INK)
+            estado.configure(text="Erradicada" if cura["erradicada"] else
+                             "Cura descubierta" if cura["descubierta"] else "Sin cura · reserva")
+        self.contexto.configure(text=f"Dificultad: {datos['dificultad']}  ·  "
+                               f"{datos['epidemias']} epidemias  ·  "
+                               f"Mazo del jugador: {datos['cartasJugador']} cartas  ·  "
+                               f"Pista de infección: {datos['posicionTasa'] + 1} / 7")
         self.actualizar_tablero()
 
         self.mano_title.configure(text=f"Jugador {indice + 1}  ·  {jugador['rol']}  ·  {len(jugador['mano'])} cartas")
@@ -507,9 +585,7 @@ class Pandemic:
         self.equipo.insert("end", "Curas y cubos en reserva\n", "activo")
         for cura in curas:
             estado = "Erradicada" if cura["erradicada"] else "Descubierta" if cura["descubierta"] else "Pendiente"
-            self.equipo.insert(
-                "end", f"{cura['color']}  ·  {estado}  ·  {cura['reserva']}/{datos['cubosPorColor']} cubos\n",
-                cura["color"])
+            self.equipo.insert("end", f"{cura['color']}  ·  {estado}  ·  {cura['reserva']}/{datos['cubosPorColor']} cubos\n", cura["color"])
         self.equipo.configure(state="disabled")
 
     def actualizar_tablero(self):
@@ -524,7 +600,7 @@ class Pandemic:
             if filtro not in c["nombre"].casefold() or (self.infectadas.get() and not c["cubos"]):
                 continue
             peones = sum(p["ciudad"] == c["nombre"] for p in self.valores["jugadores"])
-            cells = (c["nombre"], c["color"], c["cubos"], "Sí" if c["centro"] else "—", peones or "—")
+            cells = (c["nombre"], c["color"], *c["porColor"], "Sí" if c["centro"] else "—", peones or "—")
             self.ciudades.insert("", "end", iid=c["nombre"], values=cells, tags=(c["color"],))
         self.visibles = self.ciudades.get_children()
         self.total_ciudades.configure(text=f"{len(self.visibles)} / {len(self.valores['ciudades'])} ciudades")
@@ -554,7 +630,7 @@ class Pandemic:
         c = self.ciudad_por_nombre[self.elegida]
         detalles = "  ·  ".join(c["vecinos"])
         indicadores = f"{c['color']}  ·  {c['cubos']} cubos"
-        desglose = ", ".join(f"{cura['color']} {n}" for cura, n in zip(self.valores["curas"], c["porColor"]) if n)
+        desglose = ", ".join(f"{color} {n}" for color, n in zip(TONES, c["porColor"]) if n)
         if desglose:
             indicadores += f" ({desglose})"
         if c["centro"]:
@@ -671,6 +747,8 @@ class Pandemic:
             self.fin("El motor se cerró", "La respuesta no pudo enviarse.")
 
     def fin(self, resultado, detail=None):
+        if self.terminada:
+            return
         self.terminada = True
         self.espera = False
         self.limpiar_opciones()
@@ -678,6 +756,91 @@ class Pandemic:
         self.restantes.configure(text="")
         self.mostrar_pregunta(detail or "Puedes consultar el tablero y el registro de la partida.")
         boton(self.opciones, "Menú principal", self.regresar, "primary").pack(anchor="w")
+        normal = resultado.casefold()
+        tipo = "victoria" if "victoria" in normal else "info"
+        if "derrota" in normal:
+            tipo = "derrota"
+        if detail and tipo == "info":
+            tipo = "error"
+        self.avisos.agregar(tipo, f"{resultado}: {detail}" if detail else resultado, terminal=True)
+
+    def configurar_sonido(self):
+        if self.ventana_audio is not None and self.ventana_audio.winfo_exists():
+            self.ventana_audio.lift()
+            return
+        ventana = tk.Toplevel(self.root, bg=PAPER)
+        self.ventana_audio = ventana
+        ventana.title("Pandemic · Sonido")
+        ventana.geometry("430x390")
+        ventana.resizable(False, False)
+        ventana.transient(self.root)
+        panel = tk.Frame(ventana, bg=PAPER, padx=22, pady=18)
+        panel.pack(fill="both", expand=True)
+        texto(panel, "Sonido", 18, "bold").pack(fill="x", pady=(0, 12))
+
+        musica_silenciada = tk.BooleanVar(value=self.musica.silenciada)
+
+        def silenciar_musica():
+            self.musica.silenciar(musica_silenciada.get())
+            self.programar_guardado()
+
+        ttk.Checkbutton(panel, text="Silenciar música", variable=musica_silenciada,
+                        command=silenciar_musica).pack(anchor="w")
+        self.nivel_musica = texto(panel, f"Volumen de música · {self.musica.volumen} %", 10)
+        self.nivel_musica.pack(fill="x", pady=(10, 0))
+
+        def ajustar_musica(valor):
+            self.musica.cambiar_volumen(valor)
+            self.nivel_musica.configure(text=f"Volumen de música · {self.musica.volumen} %")
+            self.programar_guardado()
+
+        volumen = ttk.Scale(panel, from_=0, to=100, value=self.musica.volumen,
+                            command=ajustar_musica)
+        volumen.pack(fill="x", pady=(4, 16))
+        avisos_activos = tk.BooleanVar(value=self.sonidos.habilitados)
+
+        def habilitar_avisos():
+            self.sonidos.habilitar(avisos_activos.get())
+            self.programar_guardado()
+
+        ttk.Checkbutton(panel, text="Sonidos de notificaciones", variable=avisos_activos,
+                        command=habilitar_avisos).pack(anchor="w")
+        opciones = list(TIPOS)
+        muestra = ttk.Combobox(panel, state="readonly", values=[TIPOS[t][0] for t in opciones])
+        muestra.current(0)
+        muestra.pack(fill="x", pady=(12, 7))
+
+        def probar_aviso():
+            self.sonidos.reproducir(opciones[muestra.current()])
+            self.estado_audio.configure(text=self.sonidos.ultimo_error or "")
+
+        boton(panel, "Escuchar aviso", probar_aviso).pack(fill="x")
+        self.estado_audio = texto(panel, "", 9, fg=SUB, wraplength=375)
+        self.estado_audio.pack(fill="x", pady=8)
+        self.estado_audio.configure(text=self.musica.ultimo_error or self.sonidos.ultimo_error
+                                    or self.preferencias.ultimo_error
+                                    or "Los ajustes se guardan automáticamente.")
+        boton(panel, "Cerrar", ventana.destroy, "primary").pack(anchor="e")
+
+    def programar_guardado(self):
+        if self.guardado_preferencias is not None:
+            self.root.after_cancel(self.guardado_preferencias)
+        self.guardado_preferencias = self.root.after(400, self.guardar_preferencias)
+
+    def guardar_preferencias(self):
+        if self.guardado_preferencias is not None:
+            self.root.after_cancel(self.guardado_preferencias)
+            self.guardado_preferencias = None
+        valores = {
+            "volumen_musica": self.musica.volumen,
+            "musica_silenciada": self.musica.silenciada,
+            "sonidos_avisos": self.sonidos.habilitados,
+        }
+        self.preferencias.guardar(valores)
+        if self.ventana_audio is not None and self.ventana_audio.winfo_exists():
+            self.estado_audio.configure(text=self.preferencias.ultimo_error
+                                        or self.musica.ultimo_error
+                                        or "Preferencias guardadas.")
 
     def regresar(self):
         if not self.terminada and not messagebox.askyesno(
@@ -698,8 +861,10 @@ class Pandemic:
         if self.motor is not None and not self.terminada and not messagebox.askyesno(
                 "Salir de Pandemic", "¿Quieres cerrar la partida y salir?", parent=self.root):
             return
+        self.guardar_preferencias()
         self.cerrar_motor()
         self.musica.detener()
+        self.sonidos.detener()
         self.root.destroy()
 
 
@@ -711,5 +876,8 @@ def establecer_dpi():
 if __name__ == "__main__":
     establecer_dpi()
     root = tk.Tk()
+    if len(sys.argv) == 3 and sys.argv[1] == "--autoprueba":
+        from autoprueba import ejecutar
+        raise SystemExit(ejecutar(Pandemic, root, sys.argv[2]))
     Pandemic(root)
     root.mainloop()

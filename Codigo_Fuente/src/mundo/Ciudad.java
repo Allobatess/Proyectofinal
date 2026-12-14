@@ -1,11 +1,12 @@
 package mundo;
 
-import datosObjetos.Ciudades;
 import juego.LogicaJuego;
 
 public class Ciudad {
 
     // Identificador numérico único de la ciudad en el tablero y en la matriz de adyacencia
+    private int[][] matriz;
+    private Ciudad[] tablero;
     private final int id;
     private final String nombre;
     private final String color;
@@ -31,6 +32,11 @@ public class Ciudad {
     /**
      * Retorna el identificador numérico de la ciudad (0 a 47).
      */
+    public void establecerMapa(int[][] matriz, Ciudad[] tablero) {
+        this.matriz = matriz;
+        this.tablero = tablero;
+    }
+
     public int obtenerId() {
         return id;
     }
@@ -90,8 +96,6 @@ public class Ciudad {
      * las ciudades conectadas (celdas con valor 1).
      */
     public Ciudad[] obtenerVecinos() {
-        int[][] matriz = Ciudades.obtenerMatrizAdyacencia();
-        Ciudad[] tablero = Ciudades.obtenerTablero();
         if (matriz == null || tablero == null) {
             return new Ciudad[0];
         }
@@ -122,7 +126,6 @@ public class Ciudad {
         if (ciudad == null) {
             return false;
         }
-        int[][] matriz = Ciudades.obtenerMatrizAdyacencia();
         if (matriz == null) {
             return false;
         }

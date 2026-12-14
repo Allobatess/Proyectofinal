@@ -67,6 +67,9 @@ public class MazoJugador {
     }
 
     public void ensamblarYConvertirAStack(Carta[] mazoInicial, int cartasUsadas, int numEpidemias) {
+        if (numEpidemias < 1 || cartasUsadas < 0 || cartasUsadas > mazoInicial.length) {
+            throw new IllegalArgumentException("Preparación de mazo inválida.");
+        }
         int restantes = mazoInicial.length - cartasUsadas;
         int totalFinal = restantes + numEpidemias;
         this.mazo = new FixedArrayStack<>(totalFinal);
@@ -96,6 +99,8 @@ public class MazoJugador {
             }
         }
     }
+
+    public int obtenerTamano() { return mazo.obtenerTamano(); }
 
     public Carta robarCarta() {
         if (mazo.isEmpty()) {

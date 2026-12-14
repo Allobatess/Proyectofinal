@@ -1,57 +1,81 @@
-# Pandemic — Segunda entrega
+# Pandemic — Entrega final
 
-Juego cooperativo local para 2 o 3 jugadores. Abre `Pandemic.exe` en Windows de 64 bits, elige la cantidad de jugadores y pulsa **Nueva partida**.
+Adaptación académica para **2 o 3 jugadores locales**, con motor Java e interfaz Python/Tkinter. Versión **3.0, 13 de diciembre de 2026**.
 
-Cada jugador recibe al azar un rol distinto. El encabezado indica el número del jugador activo. El mapa ocupa el área principal. Selecciona una ciudad para consultar sus conexiones o usa **Ampliar mapa**. En **Elige una acción**, selecciona lo que quieres hacer y pulsa **Ejecutar**. El desplegable incluye las habilidades que ofrece el rol en turno. Pulsa **Mano, equipo y registro** para abrir el panel lateral. Al ejecutar **Terminar acciones**, el motor resuelve las fases restantes y ofrece pasar al siguiente jugador.
+**Autores:** Samuel Sierra Garrido, Suly Tatiana Ortiz Bucuru y Jesús Eduardo Murillo. Universidad Nacional de Colombia, Estructuras de Datos, docente Sebastián Yepes García, semestre 2026-2.
 
-El menú reproduce desde el segundo 5 la pista proporcionada, `Alexander Perls- STORM - toohappyy.mp3`. La pista queda incluida como `musica_menu.mp3`.
+**Repositorio final:** <https://github.com/Allobatess/Proyectofinal>.
+Base revisada: commit `4a9ec0b92f074fa43b2ec19dfe91c88894e8a0c2`, coincidente en contenido textual con el ZIP suministrado. Las correcciones de este paquete deben copiarse a `Codigo_Fuente` y publicarse para que GitHub coincida con el informe. `SHA256SUMS.txt` identifica las fuentes evaluadas.
 
-## Código fuente
+## Abrir el juego
 
-- `pandemic.py` abre el menú principal y conecta la interfaz Tkinter con el juego.
-- `musica.py` controla el audio del menú.
-- `tablero.py` dibuja el mapa con los datos de ciudades y conexiones enviados por el motor. Sus coordenadas se usan para ubicar los nodos en pantalla.
-- `src/` contiene el motor Java del proyecto y la adaptación de sus entradas y salidas para la interfaz gráfica.
-- `Compilar.ps1` prepara el JAR, el entorno Java y el ejecutable.
+En Windows de 64 bits abre **Pandemic-Final.exe** del paquete de entrega. Incluye Python, Tk, Java, el motor y los audios; no exige instalaciones adicionales. Elige jugadores y dificultad y pulsa **Nueva partida**.
 
-## Compilar en Windows
+Selecciona una acción y pulsa **Ejecutar**. Cada turno ofrece cuatro acciones. **Terminar acciones** resuelve el robo y la infección. Selecciona ciudades para consultar sus conexiones; puedes filtrar, abrir la lista por color y ampliar el mapa. **Mano, equipo y registro** permite consultar cartas y roles; **Historial** conserva hasta 300 avisos. El registro detallado limita su tamaño a unas 3000 líneas.
 
-Usa Python 3.11 de 64 bits con Tkinter y un JDK 21 de 64 bits. Abre PowerShell en la carpeta del proyecto y ejecuta lo siguiente con la ruta de tu JDK.
+Las tarjetas muestran reserva, cura y erradicación por color. Una reserva de tres cubos o menos se destaca. Se muestran dificultad, cartas restantes, pista de infección, brotes y centros. El final explica su causa.
+
+**Sonido** permite ajustar música, silenciarla y activar los avisos independientemente. Hay quince melodías distintas; los ajustes se guardan en `%LOCALAPPDATA%\Pandemic\preferencias.json`. Las infecciones y los brotes activan halos en ambos mapas.
+
+## Estructuras y reglas
+
+- 48 ciudades y 93 conexiones no dirigidas; matriz de adyacencia de 48 × 48.
+- Tabla hash propia de 67 cubetas, base 31 y encadenamiento separado. Las claves eliminan espacios exteriores y usan minúsculas independientes del idioma; conservan las tildes.
+- Arreglo fijo alfabético con las mismas referencias que el hash. `AVL.java` se conserva como alternativa histórica y experimental; no se utiliza en la partida final.
+- Pilas fijas para mazos, cola enlazada y marcas por ID para brotes.
+- Cuatro contadores por ciudad, reserva de 24 por color, curas y erradicación. Victoria con cuatro curas; derrota por ocho brotes, reserva insuficiente o falta de dos cartas para robar.
+- Dificultades introductoria, estándar y heroica: 4, 5 y 6 epidemias distribuidas en bloques. Pista de infección: `2, 2, 2, 3, 3, 4, 4`.
+- Epidemia: avanzar pista, robar del fondo, infectar e intensificar el descarte sobre el mazo.
+
+## Desarrollar y compilar
+
+Usa Python 3.12 de 64 bits con Tkinter y un **JDK 21 o posterior** con `javac`, `jar` y `jlink`. Solo el empaquetado exige PyInstaller. Las pruebas usan bibliotecas estándar; Pillow es opcional para guardar capturas.
 
 ```powershell
-python -m pip install pyinstaller==6.17.0
+python -m pip install -r requirements-build.txt
 .\Compilar.ps1 -Jdk 'C:\ruta\al\jdk-21'
 ```
 
-El ejecutable generado queda en `dist\Pandemic.exe`. Para probar cambios en Python desde el código fuente, añade `-SoloMotor` al comando de compilación y ejecuta `python .\pandemic.py`. Para abrir la variante de consola después de compilar el motor, ejecuta `.\runtime\bin\java.exe -cp motor.jar juego.Main`.
+El EXE queda en `dist\Pandemic.exe`. Para probar las fuentes:
 
-El ejecutable de la entrega incluye un entorno creado con Eclipse Temurin 21.0.13+9. Los avisos de ese entorno se incluyen en `runtime/legal` dentro del ejecutable. [Código fuente de OpenJDK correspondiente](https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk-sources_21.0.13_9.tar.gz).
+```powershell
+.\Compilar.ps1 -Jdk 'C:\ruta\al\jdk-21' -SoloMotor
+python .\pandemic.py
+```
 
-## Pruebas reproducibles
+Consola: `.\runtime\bin\java.exe -cp motor.jar juego.Main`. El paquete incluye el runtime Temurin 21.0.13+9 y sus avisos en `runtime/legal`. Si no existe `runtime`, el script lo crea con `jlink`. El destino Java es `--release 17`. Ambos scripts admiten `-Python 'C:\ruta\python.exe'`.
 
-Desde la carpeta que contiene este README, usa el mismo JDK que para compilar el juego. Sustituye la ruta de ejemplo por la de tu instalación.
+`src/` contiene las reglas. `pandemic.py` gestiona ventana y comunicación; `tablero.py`, mapa; `notificaciones.py`, avisos; `musica.py` y `sonidos.py`, audio; `preferencias.py`, persistencia; `autoprueba.py`, comprobación del EXE. Java y Python intercambian líneas UTF-8 y mensajes JSON con prefijo `@P `.
 
-~~~powershell
-$Jdk = 'C:\ruta\al\jdk-21'
-.\Compilar.ps1 -Jdk $Jdk -SoloMotor
-& "$Jdk\bin\javac.exe" --release 17 -encoding UTF-8 -cp motor.jar -d build/tests tests/pruebas/PruebasEntrega2.java
-& .\runtime\bin\java.exe '-Dstdout.encoding=UTF-8' -cp 'motor.jar;build/tests' pruebas.PruebasEntrega2
-~~~
+## Reproducir pruebas y mediciones
 
-El resultado esperado es **12/12**. Los casos comprueban la pila, la cola, el AVL, el mapa, el directorio, el reparto inicial, el límite de jugadores, los descartes, Pronóstico, los brotes, los centros y las curas. La guía de sustentación incluida en el ZIP presenta los pasos para probar el flujo gráfico.
+```powershell
+.\Pruebas.ps1 -Jdk 'C:\ruta\al\jdk-21' -Medir
+python tests\pruebas_ejecutable.py '..\Pandemic-Final.exe'
+```
 
-## Operaciones y alcance
+`-SinInterfaz` omite las dos suites Tkinter cuando no hay escritorio. Las pruebas de preferencias usan rutas temporales y no modifican los ajustes habituales.
 
-- El AVL busca por nombre con O(log V) comparaciones y lista las V ciudades en O(V).
-- El arreglo de vecinos permite comprobar una conexión en O(d), con d igual al grado de la ciudad. La cola enlazada organiza los brotes en orden FIFO.
-- El descarte de infección da acceso por índice en O(1). Retirar una carta puede desplazar hasta m descartes, con costo O(m).
-- El motor mantiene contadores de cubos por color en cada ciudad y una reserva de 24 por color. Una enfermedad curada sin cubos en el tablero queda erradicada, y la partida se pierde si hace falta un cubo y la reserva de su color está vacía. La dificultad configurable y la pista original de infección quedan para la entrega final.
+Resultado de la revisión: **28/28 casos Java**, **dos suites gráficas**, **3/3 partidas automáticas** por protocolo y **una autoprueba del EXE independiente** aprobados. Los registros y la captura están en `evidencias/`.
 
-## Repositorio del curso
+Los casos comprueban estructuras, colisiones, grafo, reservas, propagación por color, ciclos, curas, roles, centros, finales, dificultad, pista, fondo e intensificación. Las suites gráficas verifican movimiento real, rechazo de cura, avisos, música, historial, persistencia, archivos inválidos y animaciones. Las partidas automáticas terminan las acciones sin combatir infecciones: verifican protocolo e invariantes hasta la derrota, no la dificultad estadística.
 
-Grupo DS3, equipo 03. La Entrega 1 está registrada en la carpeta del proyecto. Para la siguiente contribución, usa esa misma ruta en la rama del equipo y prepara un pull request hacia main. Publica las fuentes, los casos de prueba y su documentación. Usa el ejecutable del ZIP para la demostración local. [Versión de la Entrega 1](https://github.com/byepesg/DS-262/commit/b290af1e6eb475b02d07d6c552118b20a64f5297) · [Guía de contribución](https://github.com/byepesg/DS-262/blob/main/CONTRIBUTING.md).
+`MedicionesEntrega3.java` genera `evidencias/mediciones.csv`: 10 000 búsquedas, 50 % presentes, semilla `20261213 + n`, tres calentamientos y siete lotes. El CSV registra mediana y cuartiles en ns/operación. La comparación de grafos usa 100 000 operaciones y semilla 42. La construcción queda fuera del tiempo medido.
 
+## Correcciones de cierre
 
-conocidoComo https://github.com/conocidoComo
-Allobatess https://github.com/Allobatess
-edmuc https://github.com/edmuc
+Se repararon seis declaraciones `List>` que impedían compilar, se recuperaron las mejoras de interfaz y se integraron los campos por color. Se corrigieron la extracción de epidemia desde el fondo, la pista de infección, la detención inmediata tras derrota, el robo de dos cartas y el tratamiento de colores curados. Se añadieron dificultad variable, normalización independiente del idioma, aislamiento de ciudades entre partidas y empaquetado de los sonidos. El informe detalla las pruebas y los costos del código final.
+
+## Limitaciones y recursos
+
+Partidas locales para dos o tres personas, sin red ni guardado/restauración. Los eventos se ofrecen durante la selección de acciones: no se implementan todas las ventanas de interrupción del juego físico. La condición de victoria se comprueba en Java; no se automatiza una victoria completa mediante la interfaz. La tabla hash no se redimensiona porque el directorio contiene 48 ciudades; las colisiones adversas conservan un peor caso lineal. El mapa es esquemático y puede ampliarse. El audio usa Windows.
+
+Las mediciones corresponden a un equipo y una JVM, sin JMH ni procesos múltiples. Las partidas usan azar no fijado; los casos controlados sustituyen los estados necesarios.
+
+La pista `musica_menu.mp3` fue suministrada por el equipo y figura en la documentación anterior como «Alexander Perls – STORM – toohappyy»; este paquete no acredita una licencia comercial de esa pista. Los quince avisos WAV son síntesis original. Pandemic y sus reglas pertenecen a sus titulares; este es un proyecto académico.
+
+## Entrega al curso
+
+La consigna exige incorporar las fuentes a <https://github.com/byepesg/DS-262> siguiendo `CONTRIBUTING.md`. El paquete no afirma que exista un pull request de la versión corregida. Publica la misma versión con README, pruebas, referencias e informe.
+
+Se utilizó asistencia de IA (OpenAI Codex) en integración de interfaz, revisión, pruebas, empaquetado y redacción. Los integrantes deben revisar el código y conocer las decisiones para la sustentación.

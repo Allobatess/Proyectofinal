@@ -38,6 +38,15 @@ public class FixedArrayStack<T> {
         return elementoExtraido;
     }
 
+    /** Retira el fondo conservando el orden de las demás cartas: O(n). */
+    public T extraerFondo() {
+        if (isEmpty()) return null;
+        T resultado = elementos[0];
+        for (int i = 0; i < top; i++) elementos[i] = elementos[i + 1];
+        elementos[top--] = null;
+        return resultado;
+    }
+
     public boolean isEmpty() {
         return top == -1;
     }

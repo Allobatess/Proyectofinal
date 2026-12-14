@@ -1,4 +1,4 @@
-"""Reproducción de la pista MP3 del menú mediante Windows Multimedia."""
+"""Música de menú y partida mediante Windows Multimedia."""
 import ctypes
 import sys
 
@@ -13,6 +13,9 @@ class MusicaMenu:
         self.abierta = False
         self.revision = None
         self.mci = None
+        self.volumen = 25
+        self.silenciada = False
+        self.ultimo_error = ""
         if sys.platform == "win32":
             self.mci = ctypes.windll.winmm.mciSendStringW
             self.mci.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p)
@@ -26,17 +29,41 @@ class MusicaMenu:
         return respuesta.value
 
     def iniciar(self):
-        if self.mci is None or not self.archivo.is_file():
+        if self.abierta:
             return
-        self.detener()
+        if self.mci is None:
+            self.ultimo_error = "La música está disponible en Windows."
+            return
+        if not self.archivo.is_file():
+            self.ultimo_error = "No se encontró musica_menu.mp3."
+            return
+        self.ultimo_error = ""
         try:
             self.comando(f'open "{self.archivo}" type mpegvideo alias {self.ALIAS}')
             self.abierta = True
             self.comando(f"set {self.ALIAS} time format milliseconds")
+            self.aplicar_volumen()
             self.reproducir()
             self.revision = self.root.after(1000, self.repetir)
-        except OSError:
+        except OSError as exc:
+            self.ultimo_error = str(exc)
             self.detener()
+
+    def cambiar_volumen(self, valor):
+        self.volumen = max(0, min(100, round(float(valor))))
+        self.aplicar_volumen()
+
+    def silenciar(self, valor):
+        self.silenciada = bool(valor)
+        self.aplicar_volumen()
+
+    def aplicar_volumen(self):
+        if self.abierta:
+            volumen = 0 if self.silenciada else self.volumen * 10
+            try:
+                self.comando(f"setaudio {self.ALIAS} volume to {volumen}")
+            except OSError as exc:
+                self.ultimo_error = str(exc)
 
     def reproducir(self):
         self.comando(f"play {self.ALIAS} from {self.INICIO_MS}")
@@ -47,7 +74,8 @@ class MusicaMenu:
             if self.comando(f"status {self.ALIAS} mode") == "stopped":
                 self.reproducir()
             self.revision = self.root.after(1000, self.repetir)
-        except OSError:
+        except OSError as exc:
+            self.ultimo_error = str(exc)
             self.detener()
 
     def detener(self):

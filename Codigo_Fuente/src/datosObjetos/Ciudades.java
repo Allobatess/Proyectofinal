@@ -181,6 +181,7 @@ public class Ciudades {
             conectar(tablero, conexion[0], conexion[1]);
         }
 
+        for (Ciudad ciudad : tablero) ciudad.establecerMapa(matrizAdyacencia, tablero);
         return tablero;
     }
 

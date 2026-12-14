@@ -6,14 +6,25 @@ public class Main {
     public static void main(String[] args) {
         Scanner scanner = InterfazJuego.entrada();
         int cantidadJugadores;
-        if (args.length == 2 && args[0].equals("--grafico")) {
+        Dificultad dificultad = Dificultad.INTRODUCTORIA;
+        if ((args.length == 2 || args.length == 3) && args[0].equals("--grafico")) {
             InterfazJuego.modoGrafico();
             cantidadJugadores = Integer.parseInt(args[1]);
+            if (args.length == 3) dificultad = Dificultad.desdeEpidemias(Integer.parseInt(args[2]));
         } else {
             cantidadJugadores = elegirCantidad(scanner);
+            while (true) {
+                System.out.print("Dificultad: 4 introductoria, 5 estándar, 6 heroica: ");
+                try {
+                    dificultad = Dificultad.desdeEpidemias(Integer.parseInt(scanner.nextLine().trim()));
+                    break;
+                } catch (IllegalArgumentException ex) {
+                    System.out.println("Elige 4, 5 o 6.");
+                }
+            }
         }
 
-        LogicaJuego juego = new LogicaJuego(cantidadJugadores);
+        LogicaJuego juego = new LogicaJuego(cantidadJugadores, dificultad);
         InterfazJuego.establecerPartida(juego);
         if (!InterfazJuego.esGrafica()) {
             juego.imprimirEstadoMapa();

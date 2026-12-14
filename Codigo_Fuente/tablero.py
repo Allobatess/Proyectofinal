@@ -1,5 +1,6 @@
 """Vista esquemática de las conexiones del tablero."""
 import tkinter as tk
+import time
 
 # Posiciones de dibujo. Las ciudades y aristas se cargan desde la partida.
 POSICIONES = {
@@ -38,6 +39,8 @@ class Mapa(tk.Canvas):
         self.peones = {}
         self.visible = set()
         self.elegida = None
+        self.efectos = {}
+        self.temporizador_efectos = None
         self.bind("<Configure>", lambda _: self.dibujar())
 
     def mostrar(self, estado, visibles, elegida):
@@ -57,7 +60,7 @@ class Mapa(tk.Canvas):
         sx, sy = (w - 16) / 1450, (h - 16) / 840
         scale = min(sx, sy)
         radius = max(3, int(11 * scale))
-        size = max(8, min(15, int(scale * 24)))
+        size = max(10, min(15, int(scale * 24)))
         selected = self.ciudades.get(self.elegida, {})
         highlighted = {self.elegida, *selected.get("vecinos", [])} if selected else set()
 
@@ -99,12 +102,12 @@ class Mapa(tk.Canvas):
                 shape(x-r, y-r, x+r, y+r, outline="#c1d5ed" if is_selected else "#d9e1ee",
                       width=2 if is_selected else 1, tags=tag)
             self.create_oval(x-radius, y-radius, x+radius, y+radius, fill=color, outline=FONDO, tags=tag)
-            # Un número por cada color de cubo presente. COLORES sigue el mismo orden que el motor.
             posicion = x + radius + 5
             for tono, cantidad in zip(COLORES.values(), c["porColor"]):
                 if cantidad:
                     self.create_text(posicion, y - radius - 1, text=str(cantidad),
-                                     fill=tono if shown else color, font=("Segoe UI", -size, "bold"), tags=tag)
+                                     fill=tono if shown else color,
+                                     font=("Segoe UI", -size, "bold"), tags=tag)
                     posicion += size
             if nombre in self.peones:
                 rr = max(2, radius - 1)
@@ -120,3 +123,65 @@ class Mapa(tk.Canvas):
             self.tag_bind(tag, "<Button-1>", lambda _, n=nombre: self.seleccionar(n))
             self.tag_bind(tag, "<Enter>", lambda _: self.configure(cursor="hand2"))
             self.tag_bind(tag, "<Leave>", lambda _: self.configure(cursor=""))
+        self.pintar_efectos()
+
+    def resaltar_ciudades(self, nombres, tipo):
+        if tipo not in ("infeccion", "brote"):
+            return
+        ahora = time.monotonic()
+        for nombre in nombres:
+            if nombre not in self.ciudades:
+                continue
+            anterior = self.efectos.get(nombre)
+            if anterior and anterior["tipo"] == "brote" and tipo == "infeccion":
+                continue
+            self.efectos[nombre] = {"tipo": tipo, "inicio": ahora}
+        if self.efectos and self.temporizador_efectos is None:
+            self.animar_efectos()
+
+    def pintar_efectos(self):
+        self.delete("efectos")
+        ahora = time.monotonic()
+        terminados = []
+        sx = (self.winfo_width() - 16) / 1450
+        sy = (self.winfo_height() - 16) / 840
+        escala = max(.35, min(sx, sy))
+        fondo = tuple(int(FONDO[i:i + 2], 16) for i in (1, 3, 5))
+        for nombre, efecto in self.efectos.items():
+            brote = efecto["tipo"] == "brote"
+            duracion = 1.3 if brote else .9
+            progreso = (ahora - efecto["inicio"]) / duracion
+            if progreso >= 1:
+                terminados.append(nombre)
+                continue
+            if nombre not in self.visible or min(sx, sy) <= 0:
+                continue
+            x, y = POSICIONES[nombre]
+            x, y = 8 + x * sx, 8 + y * sy
+            base = (255, 115, 130) if brote else (255, 202, 105)
+            intensidad = (1 - progreso) ** .65
+            componentes = [round(f + (c - f) * intensidad) for c, f in zip(base, fondo)]
+            color = "#" + "".join(f"{c:02x}" for c in componentes)
+            radio = (13 + progreso * (36 if brote else 25)) * escala
+            self.create_oval(x - radio, y - radio, x + radio, y + radio,
+                             outline=color, width=3 if brote else 2,
+                             tags="efectos", state="disabled")
+            if brote:
+                interior = radio * .65
+                self.create_oval(x - interior, y - interior, x + interior, y + interior,
+                                 outline=color, width=1, tags="efectos", state="disabled")
+        for nombre in terminados:
+            del self.efectos[nombre]
+
+    def animar_efectos(self):
+        self.temporizador_efectos = None
+        self.pintar_efectos()
+        if self.efectos:
+            self.temporizador_efectos = self.after(33, self.animar_efectos)
+
+    def destroy(self):
+        if self.temporizador_efectos is not None:
+            self.after_cancel(self.temporizador_efectos)
+            self.temporizador_efectos = None
+        self.efectos.clear()
+        super().destroy()

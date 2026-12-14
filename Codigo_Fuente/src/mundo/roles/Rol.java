@@ -171,8 +171,9 @@ public class Rol {
         if (color == -1) {
             return false;
         }
-        juego.retirarCubos(ciudadActual, color, 1);
-        System.out.println("¡Éxito! Se removió 1 cubo " + LogicaJuego.COLORES[color] + " en "
+        int cantidad = juego.estaCurada(color) ? ciudadActual.obtenerCubos(color) : 1;
+        int retirados = juego.retirarCubos(ciudadActual, color, cantidad);
+        System.out.println("¡Éxito! Se retiraron " + retirados + " cubo(s) " + LogicaJuego.COLORES[color] + " en "
                 + ciudadActual.obtenerNombre() + ". Restantes de ese color: " + ciudadActual.obtenerCubos(color));
         return true;
     }

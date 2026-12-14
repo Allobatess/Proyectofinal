@@ -62,6 +62,13 @@ public class MazoInfeccion {
         return robada;
     }
 
+    /** En una epidemia se roba del fondo, no del descarte. */
+    public CartaInfeccion robarDelFondo() {
+        CartaInfeccion robada = mazo.extraerFondo();
+        agregarADescartes(robada);
+        return robada;
+    }
+
     public void agregarADescartes(CartaInfeccion carta) {
         if (carta != null && numDescartes < descarte.length) {
             descarte[numDescartes++] = carta;
