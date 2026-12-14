@@ -4,9 +4,6 @@ Adaptación académica para **2 o 3 jugadores locales**, con motor Java e interf
 
 **Autores:** Samuel Sierra Garrido, Suly Tatiana Ortiz Bucuru y Jesús Eduardo Murillo. Universidad Nacional de Colombia, Estructuras de Datos, docente Sebastián Yepes García, semestre 2026-2.
 
-**Repositorio final:** <https://github.com/Allobatess/Proyectofinal>.
-Base revisada: commit `4a9ec0b92f074fa43b2ec19dfe91c88894e8a0c2`, coincidente en contenido textual con el ZIP suministrado. Las correcciones de este paquete deben copiarse a `Codigo_Fuente` y publicarse para que GitHub coincida con el informe. `SHA256SUMS.txt` identifica las fuentes evaluadas.
-
 ## Abrir el juego
 
 En Windows de 64 bits abre **Pandemic-Final.exe** del paquete de entrega. Incluye Python, Tk, Java, el motor y los audios; no exige instalaciones adicionales. Elige jugadores y dificultad y pulsa **Nueva partida**.
