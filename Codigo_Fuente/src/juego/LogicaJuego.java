@@ -41,6 +41,10 @@ public class LogicaJuego {
 
     public static final String[] COLORES = {"Azul", "Amarillo", "Negro", "Rojo"};
     private final boolean[] curas;
+
+    // Reserva de cubos por color. Cuando se acaba un color, no se colocan más de ese color.
+    public static final int CUBOS_POR_COLOR = 24;
+    private final int[] reservaCubos = new int[COLORES.length];
     private boolean nocheTranquila;
     private boolean victoriaAlcanzada;
 
@@ -89,8 +93,11 @@ public class LogicaJuego {
         }
         this.indiceJugadorActual = 0;
 
+        for (int i = 0; i < COLORES.length; i++) {
+            this.reservaCubos[i] = CUBOS_POR_COLOR;
+        }
         this.mazoInfeccion = new MazoInfeccion(tableroCiudades);
-        this.mazoInfeccion.prepararInfeccionInicial();
+        this.mazoInfeccion.prepararInfeccionInicial(this);
 
         this.mazoJugador = new MazoJugador();
         Carta[] mazoInicial = mazoJugador.crearMazoInicialSinEpidemias(tableroCiudades);
@@ -173,9 +180,9 @@ public class LogicaJuego {
         personaje.obtenerRol().alEntrarACiudad(personaje, ciudadDestino, this);
     }
 
-    public boolean estaProtegidaDeInfeccion(Ciudad ciudad) {
+    public boolean estaProtegidaDeInfeccion(Ciudad ciudad, int color) {
         for (Personaje p : jugadores) {
-            if (p.obtenerRol().protegeCiudad(p, ciudad, this)) {
+            if (p.obtenerRol().protegeCiudad(p, ciudad, color, this)) {
                 return true;
             }
         }
@@ -226,6 +233,41 @@ public class LogicaJuego {
     }
 
     // ==========================================
+    // CUBOS POR COLOR
+    // ==========================================
+
+    /**
+     * Pasa un cubo de la reserva a la ciudad. Retorna true si la ciudad ya tenía 3 de ese color (brote).
+     */
+    public boolean colocarCubo(Ciudad ciudad, int color) {
+        if (ciudad.obtenerCubos(color) >= 3) {
+            return true;
+        }
+        if (reservaCubos[color] == 0) {
+            System.out.println("No quedan cubos de color " + COLORES[color] + " en la reserva.");
+            return false;
+        }
+        reservaCubos[color]--;
+        ciudad.agregarCubo(color);
+        return false;
+    }
+
+    /** Devuelve a la reserva hasta 'cantidad' cubos de la ciudad y retorna cuántos retiró. */
+    public int retirarCubos(Ciudad ciudad, int color, int cantidad) {
+        int retirados = 0;
+        while (retirados < cantidad && ciudad.obtenerCubos(color) > 0) {
+            ciudad.quitarCubo(color);
+            reservaCubos[color]++;
+            retirados++;
+        }
+        return retirados;
+    }
+
+    public int obtenerReservaCubos(int color) {
+        return reservaCubos[color];
+    }
+
+    // ==========================================
     // DINÁMICA DEL TURNO, INFECCIÓN Y BROTES
     // ==========================================
     public void activarNocheTranquila() {
@@ -252,24 +294,25 @@ public class LogicaJuego {
     }
 
     public void infectarCiudad(Ciudad ciudad, int cantidad) {
-        if (estaProtegidaDeInfeccion(ciudad)) {
+        int color = indiceColor(ciudad.obtenerColor());
+        if (estaProtegidaDeInfeccion(ciudad, color)) {
             System.out.println("[Protección Activa] " + ciudad.obtenerNombre()
                     + " está protegida y no recibe cubos de infección.");
             return;
         }
 
         for (int i = 0; i < cantidad; i++) {
-            boolean hayBrote = ciudad.agregarCuboDeInfeccion();
+            boolean hayBrote = colocarCubo(ciudad, color);
             if (hayBrote) {
-                resolverBrotes(ciudad);
+                resolverBrotes(ciudad, color);
                 return;
             }
         }
         System.out.println("¡Infección! " + ciudad.obtenerNombre()
-                + " ahora tiene " + ciudad.obtenerCubosDeInfeccion() + " cubo(s).");
+                + " ahora tiene " + ciudad.obtenerCubos(color) + " cubo(s) " + COLORES[color] + ".");
     }
 
-    private void resolverBrotes(Ciudad ciudadInicial) {
+    private void resolverBrotes(Ciudad ciudadInicial, int color) {
         SinglyLinkedListQueue<Ciudad> colaBrotes = new SinglyLinkedListQueue<>();
         Ciudad[] yaExplotaron = new Ciudad[tableroCiudades.length];
         int numExplotadas = 0;
@@ -288,21 +331,21 @@ public class LogicaJuego {
                     continue;
                 }
 
-                if (estaProtegidaDeInfeccion(vecina)) {
+                if (estaProtegidaDeInfeccion(vecina, color)) {
                     System.out.println("   [Protección Activa] " + vecina.obtenerNombre()
                             + " no recibe cubos del brote.");
                     continue;
                 }
 
-                boolean vecinaExplota = vecina.agregarCuboDeInfeccion();
+                boolean vecinaExplota = colocarCubo(vecina, color);
                 if (vecinaExplota) {
                     System.out.println("   " + vecina.obtenerNombre()
-                            + " ya tenía 3 cubos: ¡reacción en cadena!");
+                            + " ya tenía 3 cubos de ese color: ¡reacción en cadena!");
                     colaBrotes.enqueue(vecina);
                     yaExplotaron[numExplotadas++] = vecina;
                 } else {
-                    System.out.println("   " + vecina.obtenerNombre() + " recibe 1 cubo (ahora tiene "
-                            + vecina.obtenerCubosDeInfeccion() + ").");
+                    System.out.println("   " + vecina.obtenerNombre() + " recibe 1 cubo " + COLORES[color]
+                            + " (ahora tiene " + vecina.obtenerCubos(color) + ").");
                 }
             }
         }
@@ -413,6 +456,9 @@ public class LogicaJuego {
         imprimirMarcadorBrotes();
         System.out.println("Tasa de infección: " + tasaInfeccion
                 + " | Centros: " + centrosConstruidos + "/" + MAX_CENTROS);
+        for (int i = 0; i < COLORES.length; i++) {
+            System.out.println("Cubos " + COLORES[i] + " en reserva: " + reservaCubos[i] + "/" + CUBOS_POR_COLOR);
+        }
         System.out.println("==========================================");
 
         for (Ciudad ciudad : obtenerCiudadesOrdenadas()) {
