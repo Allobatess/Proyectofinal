@@ -1,6 +1,7 @@
 package juego.mazo;
 
 import estructurasDatos.FixedArrayStack;
+import juego.LogicaJuego;
 import mundo.Ciudad;
 import mundo.cartas.CartaInfeccion;
 
@@ -33,7 +34,7 @@ public class MazoInfeccion {
         }
     }
 
-    public void prepararInfeccionInicial() {
+    public void prepararInfeccionInicial(LogicaJuego juego) {
         System.out.println("\n--- PREPARANDO INFECCIÓN INICIAL DEL TABLERO ---");
         int[] cubosPorGrupo = {3, 2, 1};
 
@@ -43,7 +44,7 @@ public class MazoInfeccion {
                 if (robada != null) {
                     Ciudad ciudad = robada.obtenerCiudad();
                     for (int c = 0; c < cubos; c++) {
-                        ciudad.agregarCuboDeInfeccion();
+                        juego.colocarCubo(ciudad, juego.indiceColor(ciudad.obtenerColor()));
                     }
                     System.out.println("Infección inicial: " + ciudad.obtenerNombre()
                             + " recibe " + cubos + " cubo(s).");

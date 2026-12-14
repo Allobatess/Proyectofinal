@@ -42,9 +42,11 @@ public class LogicaJuego {
     public static final String[] COLORES = {"Azul", "Amarillo", "Negro", "Rojo"};
     private final boolean[] curas;
 
-    // Reserva de cubos por color. Cuando se acaba un color, no se colocan más de ese color.
+    // Reserva de cubos por color. Si hace falta colocar uno y no queda, los jugadores pierden.
     public static final int CUBOS_POR_COLOR = 24;
     private final int[] reservaCubos = new int[COLORES.length];
+    private final boolean[] erradicadas = new boolean[COLORES.length];
+    private boolean derrotaPorCubos;
     private boolean nocheTranquila;
     private boolean victoriaAlcanzada;
 
@@ -212,6 +214,7 @@ public class LogicaJuego {
             for (Personaje p : jugadores) {
                 p.obtenerRol().alDescubrirCura(p, this);
             }
+            verificarErradicacion(indice);
             verificarVictoria();
         }
     }
@@ -233,7 +236,7 @@ public class LogicaJuego {
     }
 
     // ==========================================
-    // CUBOS POR COLOR
+    // CUBOS POR COLOR Y ERRADICACIÓN
     // ==========================================
 
     /**
@@ -244,6 +247,7 @@ public class LogicaJuego {
             return true;
         }
         if (reservaCubos[color] == 0) {
+            derrotaPorCubos = true;
             System.out.println("No quedan cubos de color " + COLORES[color] + " en la reserva.");
             return false;
         }
@@ -260,11 +264,31 @@ public class LogicaJuego {
             reservaCubos[color]++;
             retirados++;
         }
+        verificarErradicacion(color);
         return retirados;
+    }
+
+    private void verificarErradicacion(int color) {
+        if (curas[color] && !erradicadas[color] && reservaCubos[color] == CUBOS_POR_COLOR) {
+            erradicadas[color] = true;
+            System.out.println("¡La enfermedad " + COLORES[color] + " ha sido ERRADICADA!");
+        }
+    }
+
+    public boolean estaErradicada(int color) {
+        return erradicadas[color];
     }
 
     public int obtenerReservaCubos(int color) {
         return reservaCubos[color];
+    }
+
+    public boolean hayDerrotaPorCubos() {
+        return derrotaPorCubos;
+    }
+
+    public boolean hayDerrota() {
+        return hayDerrotaPorBrotes() || hayDerrotaPorCubos();
     }
 
     // ==========================================
@@ -286,7 +310,7 @@ public class LogicaJuego {
             CartaInfeccion robada = this.mazoInfeccion.robarCarta();
             if (robada != null) {
                 infectarCiudad(robada.obtenerCiudad(), 1);
-                if (hayDerrotaPorBrotes()) {
+                if (hayDerrota()) {
                     return;
                 }
             }
@@ -295,6 +319,11 @@ public class LogicaJuego {
 
     public void infectarCiudad(Ciudad ciudad, int cantidad) {
         int color = indiceColor(ciudad.obtenerColor());
+        if (erradicadas[color]) {
+            System.out.println("La enfermedad " + COLORES[color] + " está erradicada: "
+                    + ciudad.obtenerNombre() + " no recibe cubos.");
+            return;
+        }
         if (estaProtegidaDeInfeccion(ciudad, color)) {
             System.out.println("[Protección Activa] " + ciudad.obtenerNombre()
                     + " está protegida y no recibe cubos de infección.");
@@ -303,6 +332,9 @@ public class LogicaJuego {
 
         for (int i = 0; i < cantidad; i++) {
             boolean hayBrote = colocarCubo(ciudad, color);
+            if (derrotaPorCubos) {
+                return;
+            }
             if (hayBrote) {
                 resolverBrotes(ciudad, color);
                 return;
@@ -338,6 +370,9 @@ public class LogicaJuego {
                 }
 
                 boolean vecinaExplota = colocarCubo(vecina, color);
+                if (derrotaPorCubos) {
+                    return;
+                }
                 if (vecinaExplota) {
                     System.out.println("   " + vecina.obtenerNombre()
                             + " ya tenía 3 cubos de ese color: ¡reacción en cadena!");
@@ -409,8 +444,8 @@ public class LogicaJuego {
                 System.out.println("Carta robada: " + robada.obtenerNombre() + " [" + robada.obtenerTipo() + "]");
                 if (robada.obtenerTipo().equals("Epidemia")) {
                     resolverEpidemia();
-                    if (hayDerrotaPorBrotes()) {
-                        anunciarDerrotaPorBrotes();
+                    if (hayDerrota()) {
+                        anunciarDerrota();
                         return false;
                     }
                 } else {
@@ -428,8 +463,8 @@ public class LogicaJuego {
         }
 
         ejecutarInfeccionAutomatica();
-        if (hayDerrotaPorBrotes()) {
-            anunciarDerrotaPorBrotes();
+        if (hayDerrota()) {
+            anunciarDerrota();
             return false;
         }
 
@@ -444,9 +479,11 @@ public class LogicaJuego {
         return true;
     }
 
-    private void anunciarDerrotaPorBrotes() {
+    private void anunciarDerrota() {
         System.out.println("\n==========================================");
-        System.out.println("¡¡¡ DERROTA !!! SE ALCANZARON " + MAX_BROTES + " BROTES.");
+        System.out.println("¡¡¡ DERROTA !!! " + (derrotaPorCubos
+                ? "SE AGOTARON LOS CUBOS DE UNA ENFERMEDAD."
+                : "SE ALCANZARON " + MAX_BROTES + " BROTES."));
         System.out.println("==========================================");
     }
 
@@ -457,7 +494,8 @@ public class LogicaJuego {
         System.out.println("Tasa de infección: " + tasaInfeccion
                 + " | Centros: " + centrosConstruidos + "/" + MAX_CENTROS);
         for (int i = 0; i < COLORES.length; i++) {
-            System.out.println("Cubos " + COLORES[i] + " en reserva: " + reservaCubos[i] + "/" + CUBOS_POR_COLOR);
+            System.out.println("Cubos " + COLORES[i] + " en reserva: " + reservaCubos[i] + "/" + CUBOS_POR_COLOR
+                    + (erradicadas[i] ? " (ERRADICADA)" : curas[i] ? " (curada)" : ""));
         }
         System.out.println("==========================================");
 

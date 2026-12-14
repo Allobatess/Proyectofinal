@@ -14,7 +14,7 @@ public class EspecialistaCuarentena extends Rol {
     }
 
     @Override
-    public boolean protegeCiudad(Personaje personaje, Ciudad ciudadObjetivo, LogicaJuego juego) {
+    public boolean protegeCiudad(Personaje personaje, Ciudad ciudadObjetivo, int color, LogicaJuego juego) {
         Ciudad ubicacionActual = personaje.obtenerCiudadActual();
         if (ubicacionActual == null || ciudadObjetivo == null) {
             return false;

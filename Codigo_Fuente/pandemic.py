@@ -504,10 +504,12 @@ class Pandemic:
             tag = "activo" if i == datos["jugador"] else ""
             self.equipo.insert("end", f"Jugador {i + 1}  ·  {miembro['rol']}  ·  {miembro['ciudad']}\n", tag)
             self.equipo.insert("end", f"{miembro['descripcion']}\n\n")
-        self.equipo.insert("end", "Curas\n", "activo")
+        self.equipo.insert("end", "Curas y cubos en reserva\n", "activo")
         for cura in curas:
-            estado = "Descubierta" if cura["descubierta"] else "Pendiente"
-            self.equipo.insert("end", f"{cura['color']}  ·  {estado}\n", cura["color"])
+            estado = "Erradicada" if cura["erradicada"] else "Descubierta" if cura["descubierta"] else "Pendiente"
+            self.equipo.insert(
+                "end", f"{cura['color']}  ·  {estado}  ·  {cura['reserva']}/{datos['cubosPorColor']} cubos\n",
+                cura["color"])
         self.equipo.configure(state="disabled")
 
     def actualizar_tablero(self):
@@ -552,6 +554,9 @@ class Pandemic:
         c = self.ciudad_por_nombre[self.elegida]
         detalles = "  ·  ".join(c["vecinos"])
         indicadores = f"{c['color']}  ·  {c['cubos']} cubos"
+        desglose = ", ".join(f"{cura['color']} {n}" for cura, n in zip(self.valores["curas"], c["porColor"]) if n)
+        if desglose:
+            indicadores += f" ({desglose})"
         if c["centro"]:
             indicadores += "  ·  Centro"
         peones = sum(p["ciudad"] == c["nombre"] for p in self.valores["jugadores"])

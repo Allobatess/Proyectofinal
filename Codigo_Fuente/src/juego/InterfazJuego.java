@@ -116,9 +116,13 @@ public final class InterfazJuego {
         for (Ciudad ciudad : partida.obtenerCiudadesOrdenadas()) {
             List<String> vecinos = Arrays.stream(ciudad.obtenerVecinos())
                     .map(Ciudad::obtenerNombre).toList();
+            List<Integer> porColor = new ArrayList<>();
+            for (int i = 0; i < LogicaJuego.COLORES.length; i++) {
+                porColor.add(ciudad.obtenerCubos(i));
+            }
             ciudades.add(Map.of("nombre", ciudad.obtenerNombre(), "color", ciudad.obtenerColor(),
                     "cubos", ciudad.obtenerCubosDeInfeccion(), "centro", ciudad.tenerCentroDeInvestigacion(),
-                    "vecinos", vecinos));
+                    "vecinos", vecinos, "porColor", porColor));
         }
         List<Map<String, Object>> jugadores = new ArrayList<>();
         for (Personaje personaje : partida.obtenerJugadores()) {
@@ -134,14 +138,16 @@ public final class InterfazJuego {
         }
         List<Map<String, Object>> curas = new ArrayList<>();
         for (int i = 0; i < LogicaJuego.COLORES.length; i++) {
-            curas.add(Map.of("color", LogicaJuego.COLORES[i], "descubierta", partida.estaCurada(i)));
+            curas.add(Map.of("color", LogicaJuego.COLORES[i], "descubierta", partida.estaCurada(i),
+                    "erradicada", partida.estaErradicada(i), "reserva", partida.obtenerReservaCubos(i)));
         }
         return Map.ofEntries(
                 Map.entry("turno", turno), Map.entry("jugador", jugador), Map.entry("acciones", acciones),
                 Map.entry("brotes", partida.obtenerContadorBrotes()), Map.entry("maxBrotes", partida.obtenerMaximoBrotes()),
                 Map.entry("tasa", partida.obtenerTasaInfeccion()), Map.entry("centros", partida.obtenerCentrosConstruidos()),
                 Map.entry("maxCentros", partida.obtenerMaximoCentros()), Map.entry("ciudades", ciudades),
-                Map.entry("jugadores", jugadores), Map.entry("curas", curas));
+                Map.entry("jugadores", jugadores), Map.entry("curas", curas),
+                Map.entry("cubosPorColor", LogicaJuego.CUBOS_POR_COLOR));
     }
 
     private static void emitir(Map<String, Object> mensaje) {

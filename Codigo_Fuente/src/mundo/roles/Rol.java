@@ -46,7 +46,7 @@ public class Rol {
         // Por defecto sin efecto pasivo al descubrir cura
     }
 
-    public boolean protegeCiudad(Personaje personaje, Ciudad ciudadObjetivo, LogicaJuego juego) {
+    public boolean protegeCiudad(Personaje personaje, Ciudad ciudadObjetivo, int color, LogicaJuego juego) {
         return false;
     }
 
@@ -99,7 +99,7 @@ public class Rol {
             case 3:
                 return ejecutarVueloCharter(personaje, personaje, juego) ? 1 : 0;
             case 4:
-                return tratarEnfermedad(personaje) ? 1 : 0;
+                return tratarEnfermedad(personaje, juego) ? 1 : 0;
             case 5:
                 return construirCentro(personaje, juego) ? 1 : 0;
             case 6:
@@ -165,16 +165,48 @@ public class Rol {
         return false;
     }
 
-    public boolean tratarEnfermedad(Personaje personaje) {
+    public boolean tratarEnfermedad(Personaje personaje, LogicaJuego juego) {
         Ciudad ciudadActual = personaje.obtenerCiudadActual();
-        if (ciudadActual.obtenerCubosDeInfeccion() > 0) {
-            ciudadActual.quitarCuboDeInfeccion();
-            System.out.println("¡Éxito! Se removió 1 cubo en " + ciudadActual.obtenerNombre()
-                    + ". Cubos restantes: " + ciudadActual.obtenerCubosDeInfeccion());
-            return true;
+        int color = elegirColorATratar(personaje);
+        if (color == -1) {
+            return false;
         }
-        System.out.println("No hay cubos de infección en " + ciudadActual.obtenerNombre() + ".");
-        return false;
+        juego.retirarCubos(ciudadActual, color, 1);
+        System.out.println("¡Éxito! Se removió 1 cubo " + LogicaJuego.COLORES[color] + " en "
+                + ciudadActual.obtenerNombre() + ". Restantes de ese color: " + ciudadActual.obtenerCubos(color));
+        return true;
+    }
+
+    /** Si la ciudad tiene cubos de varios colores, pregunta cuál tratar. Retorna -1 si no se trata ninguno. */
+    protected int elegirColorATratar(Personaje personaje) {
+        Ciudad ciudad = personaje.obtenerCiudadActual();
+        int presentes = 0;
+        int ultimo = -1;
+        for (int i = 0; i < LogicaJuego.COLORES.length; i++) {
+            if (ciudad.obtenerCubos(i) > 0) {
+                presentes++;
+                ultimo = i;
+            }
+        }
+        if (presentes == 0) {
+            System.out.println("No hay cubos de infección en " + ciudad.obtenerNombre() + ".");
+            return -1;
+        }
+        if (presentes == 1) {
+            return ultimo;
+        }
+
+        for (int i = 0; i < LogicaJuego.COLORES.length; i++) {
+            if (ciudad.obtenerCubos(i) > 0) {
+                InterfazJuego.opcion(i, LogicaJuego.COLORES[i] + " (" + ciudad.obtenerCubos(i) + ")");
+            }
+        }
+        InterfazJuego.pregunta("lista", "¿Qué enfermedad quieres tratar? (o -1 para cancelar): ");
+        int color = leerEntero(personaje.obtenerScanner());
+        if (color < 0 || color >= LogicaJuego.COLORES.length || ciudad.obtenerCubos(color) == 0) {
+            return -1;
+        }
+        return color;
     }
 
     public boolean construirCentro(Personaje personaje, LogicaJuego juego) {

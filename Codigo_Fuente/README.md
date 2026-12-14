@@ -45,7 +45,7 @@ El resultado esperado es **12/12**. Los casos comprueban la pila, la cola, el AV
 - El AVL busca por nombre con O(log V) comparaciones y lista las V ciudades en O(V).
 - El arreglo de vecinos permite comprobar una conexión en O(d), con d igual al grado de la ciudad. La cola enlazada organiza los brotes en orden FIFO.
 - El descarte de infección da acceso por índice en O(1). Retirar una carta puede desplazar hasta m descartes, con costo O(m).
-- El motor mantiene un contador agregado de cubos por ciudad. La erradicación, el agotamiento de cubos, la dificultad configurable y la pista original de infección quedan para la entrega final.
+- El motor mantiene contadores de cubos por color en cada ciudad y una reserva de 24 por color. Una enfermedad curada sin cubos en el tablero queda erradicada, y la partida se pierde si hace falta un cubo y la reserva de su color está vacía. La dificultad configurable y la pista original de infección quedan para la entrega final.
 
 ## Repositorio del curso
 

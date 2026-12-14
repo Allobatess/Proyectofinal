@@ -47,7 +47,9 @@ public class Ciudad {
         return cubos[color];
     }
 
-    /** Agrega 1 cubo del color dado. Si ya tiene 3, retorna true (brote). */
+    /**
+     * Agrega 1 cubo del color dado. Si ya tiene 3 de ese color, retorna true para detonar un brote.
+     */
     public boolean agregarCubo(int color) {
         if (cubos[color] < 3) {
             cubos[color]++;

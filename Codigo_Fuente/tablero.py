@@ -99,9 +99,13 @@ class Mapa(tk.Canvas):
                 shape(x-r, y-r, x+r, y+r, outline="#c1d5ed" if is_selected else "#d9e1ee",
                       width=2 if is_selected else 1, tags=tag)
             self.create_oval(x-radius, y-radius, x+radius, y+radius, fill=color, outline=FONDO, tags=tag)
-            if c["cubos"]:
-                self.create_text(x + radius + 5, y - radius - 1, text=str(c["cubos"]),
-                                 fill=color, font=("Segoe UI", -size, "bold"), tags=tag)
+            # Un número por cada color de cubo presente. COLORES sigue el mismo orden que el motor.
+            posicion = x + radius + 5
+            for tono, cantidad in zip(COLORES.values(), c["porColor"]):
+                if cantidad:
+                    self.create_text(posicion, y - radius - 1, text=str(cantidad),
+                                     fill=tono if shown else color, font=("Segoe UI", -size, "bold"), tags=tag)
+                    posicion += size
             if nombre in self.peones:
                 rr = max(2, radius - 1)
                 px = x + 4 + radius
