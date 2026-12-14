@@ -14,7 +14,7 @@ import mundo.cartas.CartaCiudad;
 
 /** Conecta las preguntas del motor con la consola o con el cliente gráfico. */
 public final class InterfazJuego {
-    private static final List<Map<String, Object>> opciones = new ArrayList<>();
+    private static final List> opciones = new ArrayList<>();
     private static Scanner entrada;
     private static boolean grafica;
     private static LogicaJuego partida;
@@ -93,7 +93,7 @@ public final class InterfazJuego {
             System.out.print(texto);
             return;
         }
-        List<Map<String, Object>> alternativas = new ArrayList<>(opciones);
+        List> alternativas = new ArrayList<>(opciones);
         if (texto.contains("-1 para cancelar")) {
             alternativas.add(Map.of("valor", "-1", "etiqueta", "Cancelar"));
         }
@@ -112,8 +112,9 @@ public final class InterfazJuego {
         if (partida == null) {
             return Map.of();
         }
-        List<Map<String, Object>> ciudades = new ArrayList<>();
-        for (Ciudad ciudad : partida.obtenerCiudadesOrdenadas()) {
+        List> ciudades = new ArrayList<>();
+        // Obtiene las ciudades directamente en orden alfabético desde el arreglo maestro del tablero
+        for (Ciudad ciudad : partida.obtenerTableroCiudades()) {
             List<String> vecinos = Arrays.stream(ciudad.obtenerVecinos())
                     .map(Ciudad::obtenerNombre).toList();
             List<Integer> porColor = new ArrayList<>();
@@ -124,9 +125,9 @@ public final class InterfazJuego {
                     "cubos", ciudad.obtenerCubosDeInfeccion(), "centro", ciudad.tenerCentroDeInvestigacion(),
                     "vecinos", vecinos, "porColor", porColor));
         }
-        List<Map<String, Object>> jugadores = new ArrayList<>();
+        List> jugadores = new ArrayList<>();
         for (Personaje personaje : partida.obtenerJugadores()) {
-            List<Map<String, Object>> mano = new ArrayList<>();
+            List> mano = new ArrayList<>();
             for (int i = 0; i < personaje.obtenerNumCartas(); i++) {
                 Carta carta = personaje.obtenerMano()[i];
                 mano.add(Map.of("nombre", carta.obtenerNombre(), "tipo", carta.obtenerTipo(),
@@ -136,7 +137,7 @@ public final class InterfazJuego {
             jugadores.add(Map.of("rol", personaje.obtenerNombre(), "ciudad", personaje.obtenerCiudadActual().obtenerNombre(),
                     "descripcion", personaje.obtenerRol().obtenerDescripcion(), "mano", mano));
         }
-        List<Map<String, Object>> curas = new ArrayList<>();
+        List> curas = new ArrayList<>();
         for (int i = 0; i < LogicaJuego.COLORES.length; i++) {
             curas.add(Map.of("color", LogicaJuego.COLORES[i], "descubierta", partida.estaCurada(i),
                     "erradicada", partida.estaErradicada(i), "reserva", partida.obtenerReservaCubos(i)));

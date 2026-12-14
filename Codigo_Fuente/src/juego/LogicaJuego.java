@@ -3,7 +3,7 @@ package juego;
 import datosObjetos.Ciudades;
 import datosObjetos.Roles;
 import estructurasDatos.SinglyLinkedListQueue;
-import estructurasDatos.AVL;
+import estructurasDatos.TablaHash;
 import juego.mazo.MazoAuxiliarEvento;
 import juego.mazo.MazoInfeccion;
 import juego.mazo.MazoJugador;
@@ -20,8 +20,7 @@ public class LogicaJuego {
     static final int MAX_JUGADORES = 3;
     static final String RANGO_JUGADORES = MIN_JUGADORES + " a " + MAX_JUGADORES;
 
-    private final Ciudad[] tableroCiudades;
-    private final AVL<String, Ciudad> directorioCiudades;
+    private final TablaHash<String, Ciudad> directorioCiudades;
     private final Personaje[] jugadores;
     private int indiceJugadorActual;
 
@@ -64,9 +63,10 @@ public class LogicaJuego {
         }
         Rol[] rolesDisponibles = Roles.crearRoles();
 
-        this.tableroCiudades = Ciudades.crearCiudades();
-        this.directorioCiudades = new AVL<>();
-        for (Ciudad ciudad : this.tableroCiudades) {
+        // Inicializa el arreglo maestro de ciudades ordenadas alfabéticamente y las indexa en la TablaHash
+        Ciudad[] tablero = Ciudades.crearCiudades();
+        this.directorioCiudades = new TablaHash<>(67);
+        for (Ciudad ciudad : tablero) {
             this.directorioCiudades.insertar(ciudad.obtenerNombre().trim().toLowerCase(), ciudad);
         }
         this.atlanta = buscarCiudad("Atlanta");
@@ -98,11 +98,11 @@ public class LogicaJuego {
         for (int i = 0; i < COLORES.length; i++) {
             this.reservaCubos[i] = CUBOS_POR_COLOR;
         }
-        this.mazoInfeccion = new MazoInfeccion(tableroCiudades);
+        this.mazoInfeccion = new MazoInfeccion(tablero);
         this.mazoInfeccion.prepararInfeccionInicial(this);
 
         this.mazoJugador = new MazoJugador();
-        Carta[] mazoInicial = mazoJugador.crearMazoInicialSinEpidemias(tableroCiudades);
+        Carta[] mazoInicial = mazoJugador.crearMazoInicialSinEpidemias(tablero);
         mazoJugador.barajarArreglo(mazoInicial);
         int cartasUsadas = mazoJugador.repartirManosIniciales(mazoInicial, jugadores, mazoAuxiliarEvento);
         mazoJugador.ensamblarYConvertirAStack(mazoInicial, cartasUsadas, 4);
@@ -143,7 +143,7 @@ public class LogicaJuego {
     public Ciudad[] obtenerCiudadesConCentro() {
         Ciudad[] resultado = new Ciudad[centrosConstruidos];
         int idx = 0;
-        for (Ciudad c : tableroCiudades) {
+        for (Ciudad c : Ciudades.obtenerTablero()) {
             if (c.tenerCentroDeInvestigacion() && idx < resultado.length) {
                 resultado[idx++] = c;
             }
@@ -294,6 +294,7 @@ public class LogicaJuego {
     // ==========================================
     // DINÁMICA DEL TURNO, INFECCIÓN Y BROTES
     // ==========================================
+
     public void activarNocheTranquila() {
         this.nocheTranquila = true;
     }
@@ -345,12 +346,13 @@ public class LogicaJuego {
     }
 
     private void resolverBrotes(Ciudad ciudadInicial, int color) {
+        Ciudad[] tablero = Ciudades.obtenerTablero();
         SinglyLinkedListQueue<Ciudad> colaBrotes = new SinglyLinkedListQueue<>();
-        Ciudad[] yaExplotaron = new Ciudad[tableroCiudades.length];
-        int numExplotadas = 0;
+        // Arreglo booleano indexado por el ID de cada ciudad para evitar brotes repetidos en cadena
+        boolean[] yaExplotaron = new boolean[tablero.length];
 
         colaBrotes.enqueue(ciudadInicial);
-        yaExplotaron[numExplotadas++] = ciudadInicial;
+        yaExplotaron[ciudadInicial.obtenerId()] = true;
 
         while (!colaBrotes.estaVacia()) {
             Ciudad ciudad = colaBrotes.dequeue();
@@ -359,7 +361,7 @@ public class LogicaJuego {
             imprimirMarcadorBrotes();
 
             for (Ciudad vecina : ciudad.obtenerVecinos()) {
-                if (contiene(yaExplotaron, numExplotadas, vecina)) {
+                if (yaExplotaron[vecina.obtenerId()]) {
                     continue;
                 }
 
@@ -377,22 +379,13 @@ public class LogicaJuego {
                     System.out.println("   " + vecina.obtenerNombre()
                             + " ya tenía 3 cubos de ese color: ¡reacción en cadena!");
                     colaBrotes.enqueue(vecina);
-                    yaExplotaron[numExplotadas++] = vecina;
+                    yaExplotaron[vecina.obtenerId()] = true;
                 } else {
                     System.out.println("   " + vecina.obtenerNombre() + " recibe 1 cubo " + COLORES[color]
                             + " (ahora tiene " + vecina.obtenerCubos(color) + ").");
                 }
             }
         }
-    }
-
-    private boolean contiene(Ciudad[] ciudades, int cantidad, Ciudad buscada) {
-        for (int i = 0; i < cantidad; i++) {
-            if (ciudades[i] == buscada) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public boolean hayDerrotaPorBrotes() {
@@ -499,7 +492,8 @@ public class LogicaJuego {
         }
         System.out.println("==========================================");
 
-        for (Ciudad ciudad : obtenerCiudadesOrdenadas()) {
+        // Recorre directamente el arreglo maestro de ciudades ordenado alfabéticamente
+        for (Ciudad ciudad : Ciudades.obtenerTablero()) {
             int cubos = ciudad.obtenerCubosDeInfeccion();
             String centro = ciudad.tenerCentroDeInvestigacion() ? " [Centro de Inv.]" : "";
 
@@ -538,14 +532,9 @@ public class LogicaJuego {
         return mazoInfeccion;
     }
 
-    public Ciudad[] obtenerCiudadesOrdenadas() {
-        Ciudad[] ordenadas = new Ciudad[directorioCiudades.obtenerTamano()];
-        directorioCiudades.inOrder(ordenadas);
-        return ordenadas;
-    }
-
+    // Retorna la referencia única al arreglo maestro de ciudades almacenado en Ciudades
     public Ciudad[] obtenerTableroCiudades() {
-        return tableroCiudades;
+        return Ciudades.obtenerTablero();
     }
 
     public Personaje[] obtenerJugadores() {
