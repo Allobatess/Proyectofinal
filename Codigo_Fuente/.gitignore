@@ -1,0 +1,7 @@
+/build/
+/dist/
+/runtime/
+/motor.jar
+__pycache__/
+*.pyc
+*.class
