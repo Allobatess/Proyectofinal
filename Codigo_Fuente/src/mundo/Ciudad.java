@@ -1,10 +1,13 @@
 package mundo;
 
+import juego.LogicaJuego;
+
 public class Ciudad {
 
     private final String nombre;
     private final String color;
-    private int cubosDeInfeccion;
+    // Un contador por color, en el orden de LogicaJuego.COLORES.
+    private final int[] cubos = new int[LogicaJuego.COLORES.length];
     private boolean tieneCentroDeInvestigacion;
 
     private final Ciudad[] vecinos;
@@ -16,7 +19,6 @@ public class Ciudad {
     public Ciudad(String nombre, String color) {
         this.nombre = nombre;
         this.color = color;
-        this.cubosDeInfeccion = 0;
         this.tieneCentroDeInvestigacion = false;
         this.vecinos = new Ciudad[10];
         this.numVecinos = 0;
@@ -32,24 +34,31 @@ public class Ciudad {
         return color;
     }
 
+    /** Total de cubos de todos los colores. */
     public int obtenerCubosDeInfeccion() {
-        return cubosDeInfeccion;
+        int total = 0;
+        for (int cantidad : cubos) {
+            total += cantidad;
+        }
+        return total;
     }
 
-    /**
-     * Agrega 1 cubo de infección. Si ya tiene 3, retorna true para detonar un brote.
-     */
-    public boolean agregarCuboDeInfeccion() {
-        if (cubosDeInfeccion < 3) {
-            cubosDeInfeccion++;
+    public int obtenerCubos(int color) {
+        return cubos[color];
+    }
+
+    /** Agrega 1 cubo del color dado. Si ya tiene 3, retorna true (brote). */
+    public boolean agregarCubo(int color) {
+        if (cubos[color] < 3) {
+            cubos[color]++;
             return false;
         }
         return true;
     }
 
-    public void quitarCuboDeInfeccion() {
-        if (cubosDeInfeccion > 0) {
-            cubosDeInfeccion--;
+    public void quitarCubo(int color) {
+        if (cubos[color] > 0) {
+            cubos[color]--;
         }
     }
 
